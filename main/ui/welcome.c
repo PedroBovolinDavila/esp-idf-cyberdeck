@@ -1,6 +1,7 @@
+#include "profile.h"
 #include "view.h"
 void welcome_view(unsigned greeting,uint32_t t){
-    static const char *messages[]={"OLA!","BOAS VINDAS!","BOM TE VER!","OI, ESTRELA!"};
+    static const char *messages[]={GREETINGS};
     mascot(18,19,0,t);
     box(35,19,90,21,0);
     rect(32,32,4,1); rect(33,31,2,1);

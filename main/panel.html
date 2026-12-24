@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>StarOS • Correio das estrelas</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#392747;background:radial-gradient(circle at 90% 10%,#ffdfeb,transparent 45%),linear-gradient(#eae0ff,#fff9ef);font:16px system-ui;min-height:100vh}main{max-width:475px;margin:auto;padding:32px 20px}header{display:flex;justify-content:space-between;align-items:center;font-weight:700}h1{font: bold 36px Georgia;letter-spacing:-1px;margin:26px 0 10px}h2{font-size:20px;margin:5px 0 10px}section{background:#fffcfa;border:1px solid #fff;padding:22px;border-radius:24px;box-shadow:0 5px 0 #53326813;margin-top:20px}p{line-height:1.55}input,textarea,button{display:block;width:100%;font:inherit;padding:13px;border:1px solid #d5c7dd;border-radius:15px;margin:8px 0 15px;background:white;color:inherit}button{font-weight:bold;color:white;background:#654784;border:0;cursor:pointer;margin-bottom:0}small{letter-spacing:2px;font-weight:700}#reading{background:#35224e;color:#fff4e7;text-align:center}#reading h2{margin:18px 0 8px;color:#ffdf93}#status{font-weight:bold}#stars{color:#744865}#astro{font-size:34px;color:#ffdf93;animation:rise 3s ease-in-out infinite}@keyframes rise{50%{transform:translateY(-4px)}}@media(prefers-reduced-motion:reduce){#astro{animation:none}}
+</style>
+<main>
+<header><span>♡ StarOS</span><span id="stars">✧ ☾ ✧</span></header>
+<h1>Correio das estrelas</h1>
+<section id="entry"><h2>Boas-vindas!</h2>
+<p>Abra Configurações no cyberdeck e digite os 12 números da tela.</p>
+<form id="login"><label>Código do visor<input id="pin" required type="password" inputmode="numeric" pattern="[0-9]{12}" autocomplete="off"></label><button>Entrar ✦</button></form></section>
+<section id="wifi" hidden><h2>Conectar o cyberdeck</h2>
+<form id="setup"><label>Nome da rede de 2,4 GHz<input id="ssid" required maxlength="32"></label><label>Senha do Wi-Fi<input id="pass" type="password" required minlength="8" maxlength="63"></label><button>Salvar na placa</button></form></section>
+<div id="desk" hidden>
+<section id="reading"><div id="astro">✧ ☾ ✧</div><small>ÚLTIMA CARTA</small><h2 id="card"></h2><p id="message"></p></section>
+<section><h2>Casinha</h2><p id="pet"></p><small id="progress"></small></section>
+<section><h2>Uma cartinha pra você</h2><p>Esta mensagem substitui a anterior. O visor usa maiúsculas sem acentos.</p><form id="send"><textarea id="note" required maxlength="120" rows="4" placeholder="Hoje lembrei de você…"></textarea><button>Enviar para o visor ♡</button></form></section>
+</div><p id="status" role="status"></p>
+</main>
+<script>
+const el=id=>document.getElementById(id);
+async function api(data={}){
+ const response=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json','X-Deck':el('pin').value},body:JSON.stringify(data)});
+ if(!response.ok)throw Error(response.status===403?'Confira o código no visor.':'Verifique o tamanho dos campos e tente novamente.');
+ const r=await response.json();
+ el('entry').hidden=true; el('wifi').hidden=!r.setup;el('desk').hidden=!!r.setup;
+ el('stars').textContent='✦ '+r.points+' estrelas';
+ el('pet').textContent='Comida '+r.food+'% · Alegria '+r.joy+'% · Energia '+r.energy+'%';
+ el('progress').textContent=r.wishes+' desejos · '+r.sessions+' sessões de foco';
+ el('card').textContent=r.name||'Seu baralho espera';
+ el('message').textContent=r.text||'Tire uma carta no cyberdeck.';
+ return r;
+}
+function form(id,action){el(id).onsubmit=async e=>{
+ e.preventDefault();el('status').textContent='';
+ try{await action()}catch(error){el('status').textContent=error instanceof TypeError?'Confira a rede e o IP no visor.':error.message}
+}}
+form('login',async()=>{const r=await api();if(!r.setup)setInterval(()=>api().catch(()=>{}),10000)});
+form('setup',async()=>{await api({ssid:el('ssid').value,pass:el('pass').value});el('pass').value='';el('wifi').hidden=true;el('status').textContent='Volte ao Wi-Fi de casa e acesse o novo IP do visor.'});
+form('send',async()=>{const note=el('note').value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9 !?:.,\/-]/g,' ').trim();if(!note)throw Error('Escreva uma mensagem com letras ou números.');await api({note});el('note').value='';el('status').textContent='Cartinha enviada ♡'});
+</script></html>

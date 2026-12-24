@@ -1,3 +1,4 @@
+#include "network.h"
 #include "hardware.h"
 #include "view.h"
 #include "esp_random.h"
@@ -26,6 +27,9 @@ void app_main(void){
     BaseType_t ok=xTaskCreate(input_task,"buttons",3072,NULL,4,NULL);
     ESP_ERROR_CHECK(ok==pdPASS ? ESP_OK : ESP_ERR_NO_MEM);
     State state={.entered=millis(),.greeting=esp_random()};
+    network_init(&state);
+    state.tarot.seed=esp_random();
+    state.entered=millis();
     TickType_t tick=xTaskGetTickCount();
     for(;;){
         Key key=NONE;
@@ -33,6 +37,7 @@ void app_main(void){
         uint32_t now=millis();
         Screen previous=state.screen;
         navigate(&state,key,now);
+        network_poll(&state,now);
         if(previous!=state.screen) ESP_LOGI("StarOS","Tela %d",state.screen);
         render(&state,now);
         oled_send(frame);

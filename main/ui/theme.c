@@ -1,3 +1,4 @@
+#include "profile.h"
 #include "view.h"
 #include <string.h>
 
@@ -12,7 +13,7 @@ void render(const State *s,uint32_t now){
     memset(frame,0,sizeof frame);
     uint32_t t=now-s->entered;
     heart(9,5);
-    label(39,4,"STAROS!");
+    label(39,4,DECK_NAME);
     for(int i=66;i<83;i+=4) rect(i,7,2,1);
     if(s->valid){
         digits(89,3,s->seconds/3600,2);
@@ -28,5 +29,9 @@ void render(const State *s,uint32_t now){
     case MENU: menu_view(s,now); break;
     case PREVIEW: preview_view(s->app,t); break;
     case WATCH: watch_view(s,now); break;
+    case ORACLE: tarot_view(s,now);break;
+    case EXTRA: extras_view(s,now);break;
+    case HOUSE: house_view(s,now);break;
+    case SECRET: case NETWORK: case MEMORY: case INBOX: other_view(s,now);break;
     }
 }
