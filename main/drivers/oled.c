@@ -34,7 +34,10 @@ void oled_init(void) {
 void oled_send(const uint8_t *pixels) {
     static uint8_t data[1025]={0x40};
     const uint8_t window[]={0,0x21,0,127,0x22,0,7};
+    static bool sent;
+    if(sent && !memcmp(data+1,pixels,1024))return;
+    sent=false;
     memcpy(data+1,pixels,1024);
     if (i2c_master_transmit(panel,window,sizeof window,100)==ESP_OK)
-        ESP_ERROR_CHECK_WITHOUT_ABORT(i2c_master_transmit(panel,data,sizeof data,100));
+        sent=i2c_master_transmit(panel,data,sizeof data,100)==ESP_OK;
 }

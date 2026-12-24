@@ -1,3 +1,4 @@
+#include "room.h"
 #include "view.h"
 #include <assert.h>
 #include <stdio.h>
@@ -66,5 +67,12 @@ int main(void){
         s=(State){.screen=MENU,.app=a};navigate(&s,OK,10);
         for(int j=0;j<250;j++){navigate(&s,NONE,j*50+11);render(&s,j*50+11);}
     }
+    s=(State){.screen=HOUSE,.valid=1,.seconds=12*3600};
+    assert(!room_scene(&s,0).night);
+    for(int j=0;j<27000;j+=33){navigate(&s,NONE,j);render(&s,j);}
+    assert(room_scene(&s,17000).ball);assert(room_scene(&s,24000).affection);
+    s.action=2;navigate(&s,OK,28000);assert(room_scene(&s,28100).bunny.pose==NAP);
+    s.action=3;navigate(&s,OK,29000);assert(room_scene(&s,29100).puppy.pose==PLAY);
+    s=(State){.screen=EXTRA,.app=WISH};navigate(&s,OK,5000);assert(s.wish_trigger && !s.wishes);
     puts("OK");
 }

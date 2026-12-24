@@ -22,4 +22,14 @@ int main(void){
         navigate(&demo,k,i*60);
         snapshot(&demo,i*60);
     }
+    State room={.screen=HOUSE,.valid=1,.seconds=71000,.reward=6};
+    for(int i=0;i<160;i++){
+        int key=NONE;
+        if(i==34 || i==70 || i==116){
+            room.action=i==34?1:i==70?3:2;
+            key=OK;
+        }
+        navigate(&room,key,i*80);
+        snapshot(&room,i*80);
+    }
 }

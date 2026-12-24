@@ -33,8 +33,8 @@ void extras_key(State *s,Key key,uint32_t now){
         }
         break;
     case WISH:
-        if(key==OK && (!s->wishes || now-s->game_tick>2000)){
-            s->wishes++;s->game_tick=now;
+        if(key==OK && !s->wish_pending){
+            s->wish_trigger=1;s->game_tick=now;
         }
         break;
     case BADGES: s->selection=(s->selection+dir+5)%5;break;

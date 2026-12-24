@@ -24,3 +24,5 @@ assert len(set(tile.tobytes() for tile in deck))==78
 sheet(deck,13,'docs/cartas.png',2)
 frames=[read().resize((512,256),Image.Resampling.NEAREST) for _ in range(130)]
 frames[0].save('docs/tarot.gif',save_all=True,append_images=frames[1:],duration=60,loop=0)
+room=[read().resize((512,256),Image.Resampling.NEAREST) for _ in range(160)]
+room[0].save('docs/casinha.gif',save_all=True,append_images=room[1:],duration=80,loop=0)

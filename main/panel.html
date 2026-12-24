@@ -8,36 +8,107 @@
 <main>
 <header><span>♡ StarOS</span><span id="stars">✧ ☾ ✧</span></header>
 <h1>Correio das estrelas</h1>
-<section id="entry"><h2>Boas-vindas!</h2>
-<p>Abra Configurações no cyberdeck e digite os 12 números da tela.</p>
-<form id="login"><label>Código do visor<input id="pin" required type="password" inputmode="numeric" pattern="[0-9]{12}" autocomplete="off"></label><button>Entrar ✦</button></form></section>
+<style>
+[hidden]{display:none!important}
+.switch{display:flex;background:#eee5f7;border-radius:18px;padding:4px;margin:18px 0}
+.switch button{background:none;color:#604679;margin:0}
+.switch [aria-pressed=true]{background:white;box-shadow:0 2px 6px #32203b18}
+#compose{background:#fff4df;border-color:#fff;color:#572641}
+#outbox article{padding:14px 2px;border-top:1px dashed #cab7d1;overflow-wrap:anywhere;white-space:pre-wrap}
+#outbox article:first-child{font-weight:600}
+#exit{background:transparent;color:#51395b;padding:8px;width:auto;margin:0}
+#network{font-size:14px}#status:empty,#network:empty{display:none}
+</style>
+<section id="entry"><h2>De quem é este cantinho?</h2>
+<div class="switch"><button id="guest" aria-pressed="true">Destinatário</button><button id="owner" aria-pressed="false">Remetente</button></div>
+<p id="hint">Use os 12 dígitos de Configurações. Para cadastrar o Wi-Fi, use também esta opção.</p>
+<form id="login"><label>Código de acesso<input id="pin" type="password" required inputmode="numeric" pattern="[0-9]{12}" autocomplete="off"></label><button>Entrar ✦</button></form></section>
 <section id="wifi" hidden><h2>Conectar o cyberdeck</h2>
 <form id="setup"><label>Nome da rede de 2,4 GHz<input id="ssid" required maxlength="32"></label><label>Senha do Wi-Fi<input id="pass" type="password" required minlength="8" maxlength="63"></label><button>Salvar na placa</button></form></section>
+<p id="status" role="status"></p><p id="network" role="status"></p>
 <div id="desk" hidden>
+<header><span id="who"></span><button id="exit">Sair</button></header>
+<section id="compose" hidden><small>✦ ESTRELA CADENTE</small><h2>O que você deseja?</h2>
+<p>Só o perfil Remetente recebe o texto. Ele fica salvo no cyberdeck entre os seis pedidos mais recentes.</p>
+<form id="wishForm"><textarea id="wish" rows="4" required maxlength="240" placeholder="Meu desejo é…"></textarea><span id="length">0 / 240 bytes</span><button>Enviar para Remetente ♡</button></form></section>
+<section id="waiting" hidden><h2>Faça um desejo ✧</h2><p>Escolha Desejos no cyberdeck e aperte OK. Seu espaço para escrever vai aparecer aqui.</p></section>
+<section id="incoming" hidden><small>✦ CAIXA DE ENTRADA</small><h2>Desejos recebidos</h2><div id="outbox" aria-live="polite"></div></section>
 <section id="reading"><div id="astro">✧ ☾ ✧</div><small>ÚLTIMA CARTA</small><h2 id="card"></h2><p id="message"></p></section>
 <section><h2>Casinha</h2><p id="pet"></p><small id="progress"></small></section>
-<section><h2>Uma cartinha pra você</h2><p>Esta mensagem substitui a anterior. O visor usa maiúsculas sem acentos.</p><form id="send"><textarea id="note" required maxlength="120" rows="4" placeholder="Hoje lembrei de você…"></textarea><button>Enviar para o visor ♡</button></form></section>
-</div><p id="status" role="status"></p>
+<section id="post" hidden><h2>Uma cartinha para Destinatário</h2><p>Substitui a anterior. O visor usa maiúsculas sem acentos.</p><form id="send"><textarea id="note" required maxlength="120" rows="4" placeholder="Hoje lembrei de você…"></textarea><button>Enviar para o visor ♡</button></form></section>
+</div>
 </main>
 <script>
 const el=id=>document.getElementById(id);
-async function api(data={}){
- const response=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json','X-Deck':el('pin').value},body:JSON.stringify(data)});
- if(!response.ok)throw Error(response.status===403?'Confira o código no visor.':'Verifique o tamanho dos campos e tente novamente.');
- const r=await response.json();
- el('entry').hidden=true; el('wifi').hidden=!r.setup;el('desk').hidden=!!r.setup;
+let profile='guest',code='',ticket=0,busy=false,logged=false,previous=-1;
+function choose(role){
+ profile=role;
+ for(const id of ['owner','guest'])el(id).setAttribute('aria-pressed',String(id===role));
+ el('pin').value='';
+ el('hint').textContent=role==='owner'?'Na primeira vez, use a seta em Configurações. Guarde o código antes de entrar. Ele sai do visor após o primeiro acesso.':'Use os 12 dígitos de Configurações. Para cadastrar o Wi-Fi, use também esta opção.';
+}
+for(const id of ['guest','owner'])el(id).onclick=()=>choose(id);
+el('exit').onclick=()=>location.reload();
+function display(r){
+ el('entry').hidden=true;el('wifi').hidden=!r.setup;el('desk').hidden=!!r.setup;
+ if(r.setup)return;
+ const fresh=r.ticket&&r.ticket!==ticket;
+ ticket=r.ticket;logged=true;
+ el('who').textContent=r.owner?'Remetente':'Destinatário';
  el('stars').textContent='✦ '+r.points+' estrelas';
  el('pet').textContent='Comida '+r.food+'% · Alegria '+r.joy+'% · Energia '+r.energy+'%';
  el('progress').textContent=r.wishes+' desejos · '+r.sessions+' sessões de foco';
  el('card').textContent=r.name||'Seu baralho espera';
  el('message').textContent=r.text||'Tire uma carta no cyberdeck.';
- return r;
+ el('post').hidden=el('incoming').hidden=!r.owner;
+ el('compose').hidden=r.owner||!ticket;
+ el('waiting').hidden=r.owner||!!ticket;
+ if(!r.owner&&fresh){
+    el('status').textContent='';
+    el('compose').scrollIntoView({block:'center'});
+    el('wish').focus({preventScroll:true});
+ }
+ if(r.owner&&previous!==r.wishes){
+    const list=el('outbox');list.replaceChildren();
+    if(!r.inbox.length)list.textContent='As próximas estrelas chegam aqui.';
+    for(const text of r.inbox){
+       const item=document.createElement('article');item.textContent=text;list.appendChild(item);
+    }
+    if(previous>=0){el('status').textContent='Chegou um desejo novo!';document.title='✦ Novo desejo';}
+    previous=r.wishes;
+ }
 }
-function form(id,action){el(id).onsubmit=async e=>{
- e.preventDefault();el('status').textContent='';
- try{await action()}catch(error){el('status').textContent=error instanceof TypeError?'Confira a rede e o IP no visor.':error.message}
-}}
-form('login',async()=>{const r=await api();if(!r.setup)setInterval(()=>api().catch(()=>{}),10000)});
+async function api(data={}){
+ const response=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json','X-Profile':profile,'X-Deck':code},body:JSON.stringify(data),signal:AbortSignal.timeout?.(8000)});
+ if(!response.ok)throw Error(response.status===403?'Confira o perfil e o código do visor.':'Confira o tamanho e se o pedido já foi enviado.');
+ const r=await response.json();display(r);el('network').textContent='';
+}
+function form(id,action){
+ el(id).onsubmit=async e=>{
+    e.preventDefault();
+    if(busy){el('status').textContent='Atualizando. Toque de novo em um instante.';return}
+    busy=true;el('status').textContent='';
+    try{await action()}catch(error){el('status').textContent=error.message}
+    finally{busy=false}
+ }
+}
+form('login',async()=>{code=el('pin').value;await api();el('pin').value=''});
 form('setup',async()=>{await api({ssid:el('ssid').value,pass:el('pass').value});el('pass').value='';el('wifi').hidden=true;el('status').textContent='Volte ao Wi-Fi de casa e acesse o novo IP do visor.'});
 form('send',async()=>{const note=el('note').value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9 !?:.,\/-]/g,' ').trim();if(!note)throw Error('Escreva uma mensagem com letras ou números.');await api({note});el('note').value='';el('status').textContent='Cartinha enviada ♡'});
+const bytes=val=>new TextEncoder().encode(val).length;
+el('wish').oninput=()=>el('length').textContent=bytes(el('wish').value)+' / 240 bytes';
+form('wishForm',async()=>{
+ const wish=el('wish').value.trim();
+ if(!wish||bytes(wish)>240)throw Error('Escreva um desejo de até 240 bytes.');
+ await api({wish,ticket});el('wish').value='';el('wish').oninput();
+ el('status').textContent='Seu desejo chegou à caixa do Remetente ♡';
+});
+async function refresh(){
+ if(!logged||busy||document.hidden)return;
+ busy=true;
+ try{await api()}catch(e){el('network').textContent='Sem atualização. Confira a rede e o acesso.'}
+ finally{busy=false}
+}
+setInterval(refresh,2000);
+document.addEventListener('visibilitychange',refresh);
 </script></html>

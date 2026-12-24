@@ -39,6 +39,7 @@ void navigate(State *s, Key key, uint32_t now) {
             if(s->app==LETTER) target=INBOX;
             if(s->app==PET) target=HOUSE;
             s->page=0;
+            s->owner_tab=0;
             enter(s,target,now);
             if (s->screen == WATCH && !s->valid) watch_key(s,OK);
         }
@@ -53,7 +54,8 @@ void navigate(State *s, Key key, uint32_t now) {
         break;
     }
     case NETWORK:
-        if(key==OK) s->request=1;
+        if((key==LEFT || key==RIGHT) && !s->setup && s->owner_pin[0]) s->owner_tab^=1;
+        if(key==OK && !s->owner_tab) s->request=1;
         if(key==BACK){ if(s->setup) s->request=1; else enter(s,MENU,now); }
         break;
     case EXTRA:

@@ -1,3 +1,4 @@
+#include "mailbox.h"
 #include "network.h"
 #include "esp_http_server.h"
 #include "esp_wifi.h"
@@ -22,7 +23,7 @@ typedef struct {
     uint8_t moods[7];
 } Journal;
 static Journal saved_journal;
-static atomic_int food, joy, energy, wishes, sessions;
+static atomic_int food, joy, energy, sessions;
 static httpd_handle_t server;
 
 static void event(void *arg,esp_event_base_t base,int32_t id,void *data){
@@ -37,8 +38,11 @@ static esp_err_t home(httpd_req_t *req){
 }
 
 static esp_err_t api(httpd_req_t *req){
-    char buf[512]={0},key[16]={0};
-    if(httpd_req_get_hdr_value_str(req,"X-Deck",key,sizeof key)!=ESP_OK || strcmp(key,code))
+    char buf[1024]={0},key[16]={0},profile[16]={0};
+    httpd_req_get_hdr_value_str(req,"X-Profile",profile,sizeof profile);
+    bool owner=!setup && !strcmp(profile,"owner");
+    if(httpd_req_get_hdr_value_str(req,"X-Deck",key,sizeof key)!=ESP_OK ||
+       (owner?!mailbox_owner(key):strcmp(key,code)!=0))
         return httpd_resp_send_err(req,HTTPD_403_FORBIDDEN,"Codigo incorreto");
     if(req->content_len>=sizeof buf) return httpd_resp_send_err(req,HTTPD_400_BAD_REQUEST,"Tamanho");
     int off=0;
@@ -59,26 +63,48 @@ static esp_err_t api(httpd_req_t *req){
         cfg.sta.threshold.authmode=WIFI_AUTH_WPA2_PSK;
         result="WIFI";
         xQueueOverwrite(credentials,&cfg);
-    } else if(!setup && note && *note && strlen(note)<=120){
+    } else if(owner && note && *note && strlen(note)<=120){
         char letter[121]={0};
         for(int i=0;note[i];i++)
             letter[i]=strchr(" ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!?.,:/-",note[i])?note[i]:' ';
         xQueueOverwrite(mail,letter);
         result="CARTA";
     } else if(!note && !ssid && body) result="OK";
+    cJSON *response=cJSON_CreateObject();
+    bool ok=result && cJSON_IsObject(body) && response;
+    if(ok && !setup) ok=mailbox_request(body,response,owner);
     cJSON_Delete(body);
-    if(!result) return httpd_resp_send_err(req,HTTPD_400_BAD_REQUEST,"Dados invalidos");
-    int id=latest;
-    const Card *c=id?&cards[id-1]:NULL;
-    snprintf(buf,sizeof buf,"{\"food\":%d,\"joy\":%d,\"energy\":%d,\"wishes\":%d,\"sessions\":%d,\"setup\":%d,\"points\":%d,\"name\":\"%s\",\"text\":\"%s\",\"status\":\"%s\"}",
-        (int)food,(int)joy,(int)energy,(int)wishes,(int)sessions,(int)setup,(int)points,c?c->name:"",c?c->message:"",result);
+    if(!ok){
+        cJSON_Delete(response);
+        return httpd_resp_send_err(req,HTTPD_400_BAD_REQUEST,"Dados invalidos");
+    }
+    cJSON_AddBoolToObject(response,"setup",setup);
+    cJSON_AddStringToObject(response,"status",result);
+    if(!setup){
+        int id=latest;
+        const Card *c=id?&cards[id-1]:NULL;
+        cJSON_AddBoolToObject(response,"owner",owner);
+        cJSON_AddNumberToObject(response,"food",food);
+        cJSON_AddNumberToObject(response,"joy",joy);
+        cJSON_AddNumberToObject(response,"energy",energy);
+        cJSON_AddNumberToObject(response,"sessions",sessions);
+        cJSON_AddNumberToObject(response,"points",points);
+        cJSON_AddStringToObject(response,"name",c?c->name:"");
+        cJSON_AddStringToObject(response,"text",c?c->message:"");
+    }
+    char *json=cJSON_PrintUnformatted(response);
+    cJSON_Delete(response);
+    if(!json) return httpd_resp_send_500(req);
     httpd_resp_set_type(req,"application/json");
-    return httpd_resp_sendstr(req,buf);
+    httpd_resp_set_hdr(req,"Cache-Control","no-store");
+    esp_err_t status=httpd_resp_sendstr(req,json);
+    cJSON_free(json);
+    return status;
 }
 
 static void start_page(void){
     httpd_config_t cfg=HTTPD_DEFAULT_CONFIG();
-    cfg.stack_size=6144;
+    cfg.stack_size=10240;
     cfg.lru_purge_enable=true;
     ESP_ERROR_CHECK(httpd_start(&server,&cfg));
     httpd_uri_t root={.uri="/",.method=HTTP_GET,.handler=home};
@@ -103,7 +129,6 @@ static void mode(State *s,int pair){
     }else ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
     ESP_ERROR_CHECK(esp_wifi_start());
     if(!pair && configured) esp_wifi_connect();
-    start_page();
 }
 
 void network_init(State *s){
@@ -144,16 +169,19 @@ void network_init(State *s){
     clock_cfg.renew_servers_after_new_IP=false;
     ESP_ERROR_CHECK(esp_netif_sntp_init(&clock_cfg));
     mode(s,0);
+    mailbox_open(store,s);
+    start_page();
 }
 void network_poll(State *s,uint32_t now){
     static uint32_t opened,retry,check;
     static int synced;
     static int last_decor=-1;
     if(!station) return;
+    mailbox_poll(s);
     wifi_config_t cfg;
     if(xQueueReceive(credentials,&cfg,0)){
         configured=false;
-        mode(s,0);
+        mode(s,0);start_page();
         if(esp_wifi_set_config(WIFI_IF_STA,&cfg)==ESP_OK){
             configured=true;
             nvs_set_blob(store,"wifi",&cfg,sizeof cfg);
@@ -161,7 +189,7 @@ void network_poll(State *s,uint32_t now){
         }
     } else if(s->request || (setup && now-opened>180000)){
         opened=now;
-        mode(s,!setup);
+        mode(s,!setup);start_page();
     }
     s->request=0;
     if(!online && !setup && configured && now-retry>12000){
@@ -190,7 +218,7 @@ void network_poll(State *s,uint32_t now){
     if(xQueueReceive(mail,s->letter,0)){
         nvs_set_str(store,"letter",s->letter);nvs_commit(store);s->page=0;
     }
-    food=s->food; joy=s->joy;energy=s->energy;wishes=s->wishes;sessions=s->sessions;
+    food=s->food; joy=s->joy;energy=s->energy;sessions=s->sessions;
     if(saved_journal.sessions!=s->sessions || saved_journal.games!=s->games ||
        saved_journal.wishes!=s->wishes || memcmp(saved_journal.moods,s->moods,7)){
         saved_journal.sessions=s->sessions;saved_journal.games=s->games;

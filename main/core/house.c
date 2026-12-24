@@ -13,6 +13,7 @@ void house_tick(State *s,uint32_t now){
         s->energy=cap(s->energy+(s->asleep?4:-1)*m);
         if(s->energy==100) s->asleep=0;
     }
+    if(now-s->reaction_at>3200)s->reaction=0;
     if(now-s->feedback>1200) s->notice=0;
 }
 void house_key(State *s,Key key,uint32_t now){
@@ -22,11 +23,13 @@ void house_key(State *s,Key key,uint32_t now){
     }
     if(key!=OK) return;
     s->feedback=now;s->notice=1;
+    s->reaction=s->action+1;s->reaction_at=now;
+    if(s->action<2)s->asleep=0;
     switch(s->action){
     case 0: s->food=cap(s->food+25);break;
     case 1: s->joy=cap(s->joy+25);break;
     case 2: s->asleep^=1;break;
-    case 3: s->companion^=1;break;
+    case 3: s->asleep=0;s->joy=cap(s->joy+15);s->energy=cap(s->energy-3);break;
     case 4:
         if(!s->decor && s->reward<3) s->notice=2;
         else if(!s->decor){s->reward-=3;s->decor=1;}

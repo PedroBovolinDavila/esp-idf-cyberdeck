@@ -37,10 +37,15 @@ void extras_view(const State *s,uint32_t now){
         label(64,54,"OK REGISTRA HUMOR");break;
     case WISH:{
         sky(now);uint32_t flight=now-s->game_tick;
+        if(s->wish_pending && flight>=2000){
+            label(64,22,"ESCREVA NO CELULAR");
+            label(64,36,s->connected?s->ip:"CONECTE O WIFI");
+            label(64,51,"VEJA CONFIGURA#@ES");break;
+        }
         if(flight<2000){
             int x=110-flight/20,y=22+flight/70;
             for(int i=0;i<3;i++)line(x+4,y+2*i,x+20,y-6+i*2);
-            diamond(x,y,6);label(64,55,"PEDIDO ENVIADO!");
+            diamond(x,y,6);label(64,55,s->wish_pending?"ABRA O PAINEL":"DESEJOS");
         }else{
             snprintf(buf,sizeof buf,"%d DESEJOS",s->wishes);
             label(64,21,buf);sparkle(64,39,4+t/210%3);

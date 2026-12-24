@@ -20,7 +20,10 @@ typedef struct {
     int mood, wishes, sessions, games, selection, round, score, active, won;
     uint32_t focus_left, focus_tick, game_tick;
     uint8_t moods[7];
-    int decor, action, companion, secret;
+    int decor, action, secret, reaction;
+    uint32_t reaction_at;
+    int wish_pending, wish_trigger, owner_tab;
+    char owner_pin[13];
     uint32_t care_tick, feedback, sequence;
     int food, joy, energy, asleep, cared, notice;
 } State;

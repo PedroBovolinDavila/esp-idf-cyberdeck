@@ -11,6 +11,7 @@ void sky(uint32_t t){
 
 void render(const State *s,uint32_t now){
     memset(frame,0,sizeof frame);
+    if(s->screen==HOUSE){ house_view(s,now);return; }
     uint32_t t=now-s->entered;
     heart(9,5);
     label(39,4,DECK_NAME);
